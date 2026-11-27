@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Email verification | MineGuard AI{% endblock %}
+{% block content %}
+<section class="glass-card mx-auto max-w-2xl rounded-2xl p-8">
+  {% if verified %}
+  <p class="text-xs font-semibold uppercase tracking-widest text-emerald-300">Email verified</p>
+  <h1 class="mt-3 text-2xl font-bold text-white">Your email is confirmed</h1>
+  <p class="mt-3 text-sm leading-6 text-slate-300">Email verification is complete. Account access still requires administrator approval.</p>
+  <a class="mt-6 inline-flex rounded-xl bg-sky-400 px-4 py-2 text-sm font-bold text-slate-950" href="{% url 'login' %}">Continue to sign in</a>
+  {% else %}
+  <p class="text-xs font-semibold uppercase tracking-widest text-rose-300">Link invalid or expired</p>
+  <h1 class="mt-3 text-2xl font-bold text-white">We could not verify this link</h1>
+  <p class="mt-3 text-sm leading-6 text-slate-300">Request a fresh verification link and try again.</p>
+  <a class="mt-6 inline-flex rounded-xl bg-sky-400 px-4 py-2 text-sm font-bold text-slate-950" href="{% url 'resend_verification' %}">Request a new link</a>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ role_title }} | MineGuard AI{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <section class="glass-card rounded-2xl p-6 sm:p-8">
+    <p class="text-xs font-semibold uppercase tracking-widest text-sky-300">{{ profile.get_role_display }}</p>
+    <h1 class="mt-2 text-2xl font-extrabold text-white sm:text-3xl">{{ role_title }}</h1>
+    <p class="mt-2 text-sm text-slate-400">Signed in as {{ request.user.get_full_name|default:request.user.email }}. Mine data is limited to your administrator-approved assignment.</p>
+    <div class="mt-6 grid gap-3 sm:grid-cols-3">
+      <div class="rounded-xl border border-slate-700 bg-slate-900/70 p-4">
+        <p class="text-xs uppercase tracking-wide text-slate-400">Assigned mines</p>
+        <p class="mt-2 font-mono text-2xl text-sky-300">{{ mine_count }}</p>
+      </div>
+      <div class="rounded-xl border border-slate-700 bg-slate-900/70 p-4">
+        <p class="text-xs uppercase tracking-wide text-slate-400">Active safety alerts</p>
+        <p class="mt-2 font-mono text-2xl text-rose-300">{{ kpis.open_alerts }}</p>
+      </div>
+      <div class="rounded-xl border border-slate-700 bg-slate-900/70 p-4">
+        <p class="text-xs uppercase tracking-wide text-slate-400">Pending audit reports</p>
+        <p class="mt-2 font-mono text-2xl text-amber-300">{{ kpis.pending_audits }}</p>
+      </div>
+    </div>
+    <p class="mt-5 text-sm text-slate-300">Assigned mine: <span class="font-semibold text-white">{{ mine.name|default:"No mine assigned" }}</span></p>
+    {% if profile.role == "SUBSIDIARY_MANAGEMENT" %}<p class="mt-2 text-sm text-slate-300">Assigned organization: <span class="font-semibold text-white">{{ profile.organization }}</span></p>{% endif %}
+    {% if dashboard_links %}
+    <a class="mt-6 inline-flex rounded-xl bg-sky-400 px-4 py-2.5 text-sm font-bold text-slate-950" href="{% url dashboard_links.0 %}">{{ dashboard_links.1 }}</a>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

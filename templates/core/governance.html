@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}DGMS Audit Tracker | MineGuard AI{% endblock %}
+{% block page_scripts %}
+<script defer>
+  window.governanceApp = function (initialData) {
+    return {
+      mines: initialData.mines || [], items: initialData.checklist || [], kpis: initialData.kpis || {},
+      selectedMineId: "all", selectedCategory: "all",
+      categories: ["CMR 2017", "DGMS Circulars", "Environmental Clearance", "Blast Safety Protocols"],
+      editingItem: null, evidenceDraft: "", savingId: null,
+      get filteredItems() {
+        return this.items.filter((item) => (this.selectedMineId === "all" || item.mine === Number(this.selectedMineId)) && (this.selectedCategory === "all" || item.category === this.selectedCategory));
+      },
+      get activeScore() {
+        if (this.selectedMineId === "all") {
+          if (!this.mines.length) return 0;
+          return Number((this.mines.reduce((acc, m) => acc + Number(m.compliance_score), 0) / this.mines.length).toFixed(1));
+        }
+        const mine = this.mines.find((m) => m.id === Number(this.selectedMineId));
+        return mine ? Number(mine.compliance_score.toFixed(1)) : 0;
+      },
+      get gaugeDashOffset() { return (2 * Math.PI * 54) * (1 - Math.max(0, Math.min(100, this.activeScore)) / 100); },
+      get gaugeColor() { return this.activeScore >= 82 ? "#10b981" : this.activeScore >= 65 ? "#f59e0b" : "#ef4444"; },
+      async toggleItem(item) {
+        this.savingId = item.id;
+        try {
+          const csrf = window.MineAnimations ? window.MineAnimations.getCsrfToken() : "";
+          const res = await fetch(`/api/checklist/${item.id}/toggle/`, { method: "PATCH", headers: { "Content-Type": "application/json", "X-CSRFToken": csrf }, body: JSON.stringify({ is_compliant: !item.is_compliant }) });
+          if (window.MineAuth && await window.MineAuth.handleUnauthenticatedResponse(res)) return;
+          if (res.ok) this._applyUpdate(await res.json());
+        } finally { this.savingId = null; }
+      },
+      openEvidenceEditor(item) { this.editingItem = item; this.evidenceDraft = item.evidence_notes || ""; },
+      async saveEvidenceNotes() {
+        if (!this.editingItem) return; this.savingId = this.editingItem.id;
+        try {
+          const csrf = window.MineAnimations ? window.MineAnimations.getCsrfToken() : "";
+          const res = await fetch(`/api/checklist/${this.editingItem.id}/toggle/`, { method: "PATCH", headers: { "Content-Type": "application/json", "X-CSRFToken": csrf }, body: JSON.stringify({ evidence_notes: this.evidenceDraft }) });
+          if (window.MineAuth && await window.MineAuth.handleUnauthenticatedResponse(res)) return;
+          if (res.ok) { this._applyUpdate(await res.json()); this.editingItem = null; }
+        } finally { this.savingId = null; }
+      },
+      _applyUpdate(data) {
+        if (data.item) { const i = this.items.findIndex((x) => x.id === data.item.id); if (i !== -1) this.items.splice(i, 1, data.item); }
+        if (data.mine) { const m = this.mines.findIndex((x) => x.id === data.mine.id); if (m !== -1) this.mines.splice(m, 1, data.mine); }
+        if (data.kpis) this.kpis = data.kpis;
+      },
+    };
+  };
+</script>
+{% endblock %}
+{% block content %}
+<div x-data="governanceApp({ mines: {{ mines_json|escape }}, checklist: {{ checklist_json|escape }}, kpis: {{ kpis_json|escape }} })" class="space-y-6">
+  <section class="gsap-stagger glass-card rounded-2xl p-6">
+    <div class="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
+      <div class="lg:col-span-8">
+        <span class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-emerald-300">Statutory Governance Engine</span>
+        <h1 class="mt-3 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">Smart DGMS &amp; CMR 2017 Compliance Tracker</h1>
+        <p class="mt-1.5 text-sm text-slate-400">Toggle statutory controls or attach inspector evidence notes to recalculate each coal block's live compliance score.</p>
+        <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <template x-for="mine in mines" :key="mine.id">
+            <button type="button" @click="selectedMineId = (selectedMineId == mine.id ? 'all' : mine.id)" :class="selectedMineId == mine.id ? 'border-sky-400/60 bg-sky-500/15' : 'border-slate-800 bg-slate-900/60 hover:border-slate-700'" class="tilt-card rounded-xl border p-3.5 text-left transition">
+              <div class="flex items-center justify-between"><span class="font-mono text-xs font-bold text-sky-400" x-text="mine.code"></span><span :class="mine.status === 'COMPLIANT' ? 'text-emerald-400' : mine.status === 'WARNING' ? 'text-amber-400' : 'text-rose-400'" class="font-mono text-sm font-bold tabular-nums" x-text="mine.compliance_score.toFixed(1) + '%'"></span></div>
+              <p class="mt-1 truncate text-xs font-semibold text-white" x-text="mine.name"></p>
+              <p class="text-[11px] text-slate-400" x-text="mine.state + ' · ' + mine.status"></p>
+            </button>
+          </template>
+        </div>
+      </div>
+      <div class="flex flex-col items-center justify-center rounded-2xl border border-slate-800/80 bg-slate-950/55 p-5 lg:col-span-4">
+        <div class="relative flex h-36 w-36 items-center justify-center">
+          <svg class="h-36 w-36 -rotate-90 transform" viewBox="0 0 128 128">
+            <circle cx="64" cy="64" r="54" fill="none" stroke="rgba(148,163,184,0.14)" stroke-width="10" />
+            <circle cx="64" cy="64" r="54" fill="none" :stroke="gaugeColor" stroke-width="10" stroke-linecap="round" stroke-dasharray="339.292" :stroke-dashoffset="gaugeDashOffset" style="transition: stroke-dashoffset 0.7s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.4s ease;" />
+          </svg>
+          <div class="absolute text-center"><div class="font-mono text-2xl font-extrabold text-white tabular-nums" x-text="activeScore.toFixed(1) + '%'"></div><div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Audit Score</div></div>
+        </div>
+        <p class="mt-2 text-xs text-slate-400"><span x-text="selectedMineId === 'all' ? 'Fleet Average (3 Mines)' : 'Selected Block Score'"></span></p>
+      </div>
+    </div>
+  </section>
+  <section class="gsap-stagger flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap gap-2">
+      <button type="button" @click="selectedCategory = 'all'" :class="selectedCategory === 'all' ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-300' : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'" class="rounded-xl border px-3 py-1.5 text-xs font-semibold transition">All Standards</button>
+      <template x-for="cat in categories" :key="cat"><button type="button" @click="selectedCategory = cat" :class="selectedCategory === cat ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-300' : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:text-slate-200'" class="rounded-xl border px-3 py-1.5 text-xs font-semibold transition" x-text="cat"></button></template>
+    </div>
+    <div class="flex items-center gap-2"><label class="text-xs text-slate-400">Block:</label><select x-model="selectedMineId" class="rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white focus:border-emerald-400 focus:outline-none"><option value="all">All Coal Blocks</option><template x-for="mine in mines" :key="mine.id"><option :value="mine.id" x-text="mine.name"></option></template></select></div>
+  </section>
+  <section class="grid grid-cols-1 gap-4 md:grid-cols-2">
+    <template x-for="item in filteredItems" :key="item.id">
+      <div :class="item.is_compliant ? 'border-emerald-500/30' : 'border-amber-500/40 glow-amber'" class="gsap-stagger glass-card rounded-2xl p-5 transition-all">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2"><span class="rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-300" x-text="item.standard_code"></span><span class="rounded-full border border-slate-700 px-2 py-0.5 text-[10px] font-medium text-slate-300" x-text="item.category"></span><span class="font-mono text-[11px] text-slate-400" x-text="item.mine_code"></span></div>
+            <h3 class="mt-2 text-sm font-bold text-white" x-text="item.title"></h3>
+          </div>
+          {% if can_edit_checklist %}<button type="button" @click="toggleItem(item)" :disabled="savingId === item.id" :class="item.is_compliant ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300 border border-amber-400/40'" class="shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold transition hover:brightness-110"><span x-text="item.is_compliant ? 'Compliant ✓' : 'Mark Compliant'"></span></button>{% else %}<span :class="item.is_compliant ? 'text-emerald-300' : 'text-amber-300'" class="shrink-0 text-xs font-semibold" x-text="item.is_compliant ? 'Compliant' : 'Needs review'"></span>{% endif %}
+        </div>
+        <p class="mt-2 text-xs leading-relaxed text-slate-400" x-text="item.requirement"></p>
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-3 text-xs">
+          <div class="max-w-md truncate text-slate-300"><span class="text-slate-500">Evidence:</span> <span x-text="item.evidence_notes || 'No inspector note attached'"></span></div>
+          {% if can_edit_checklist %}<button type="button" @click="openEvidenceEditor(item)" class="text-xs font-semibold text-sky-400 hover:text-sky-300">Edit Note</button>{% endif %}
+        </div>
+      </div>
+    </template>
+  </section>
+  {% if can_edit_checklist %}<div x-show="editingItem !== null" x-transition.opacity style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div @click.away="editingItem = null" class="glass-card w-full max-w-md rounded-2xl border border-slate-700 bg-[#0b1222] p-6">
+      <h3 class="text-base font-bold text-white">Update Audit Evidence Note</h3>
+      <p class="mt-1 text-xs text-slate-400" x-text="editingItem ? editingItem.standard_code + ' — ' + editingItem.title : ''"></p>
+      <textarea rows="4" x-model="evidenceDraft" placeholder="Enter DGMS logbook reference..." class="mt-3 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none"></textarea>
+      <div class="mt-4 flex justify-end gap-2">
+        <button type="button" @click="editingItem = null" class="rounded-xl border border-slate-700 px-4 py-2 text-xs text-slate-300">Cancel</button>
+        <button type="button" @click="saveEvidenceNotes()" class="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400">Save Evidence</button>
+      </div>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

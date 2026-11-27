@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Account Administration | MineGuard AI{% endblock %}
+{% block content %}
+<div class="space-y-6">
+  <section class="flex flex-wrap items-end justify-between gap-4">
+    <div><p class="text-xs font-semibold uppercase tracking-widest text-emerald-300">Administrator</p>
+      <h1 class="mt-2 text-2xl font-extrabold text-white sm:text-3xl">Account administration</h1>
+      <p class="mt-1 text-sm text-slate-400">Review registrations, assign mine-scoped roles and inspect sign-in history.</p></div>
+    <a class="rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-sm text-slate-200" href="/admin/">Django administration</a>
+  </section>
+
+  {% if messages %}<div class="space-y-2" role="status">{% for message in messages %}
+    <p class="rounded-lg border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-sm text-sky-200">{{ message }}</p>
+  {% endfor %}</div>{% endif %}
+
+  <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    {% for label,value in stats.items %}
+    <article class="glass-card rounded-xl p-4">
+      <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">{{ label }}</p>
+      <p class="mt-2 font-mono text-2xl font-bold text-sky-300">{{ value }}</p>
+    </article>
+    {% endfor %}
+  </section>
+  <datalist id="mine-operators">
+    {% for organization in organizations %}<option value="{{ organization }}">{% endfor %}
+  </datalist>
+
+  <section class="glass-card overflow-hidden rounded-2xl">
+    <div class="border-b border-slate-800 px-5 py-4">
+      <h2 class="font-bold text-white">Registered users and approval requests</h2>
+      <p class="mt-1 text-xs text-slate-400">
+        {% if email_verification_required %}Users must verify their email before approval.{% else %}Email verification is disabled; pending accounts still require administrator approval.{% endif %}
+        Publicly requested roles never grant permissions automatically.
+      </p>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-left text-xs sm:text-sm">
+        <thead class="bg-slate-900/70 text-[11px] uppercase tracking-wider text-slate-400">
+          <tr><th class="px-4 py-3">Account</th><th class="px-4 py-3">Registration</th><th class="px-4 py-3">Access assignment</th><th class="px-4 py-3">Actions</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800/70">
+        {% for profile in profiles %}
+          <tr class="align-top">
+            <td class="min-w-52 px-4 py-4">
+              <p class="font-semibold text-white">{{ profile.user.get_full_name|default:profile.user.email }}</p>
+              <p class="mt-1 text-sky-300">{{ profile.user.email }}</p>
+              <p class="mt-1 text-slate-400">{{ profile.phone_number }} · {{ profile.organization }}</p>
+              <p class="mt-2 text-[11px] text-slate-500">Created {{ profile.created_at|date:"d M Y H:i" }} · Last login {{ profile.user.last_login|date:"d M Y H:i"|default:"Never" }}</p>
+            </td>
+            <td class="min-w-44 px-4 py-4">
+              <p class="font-semibold {% if profile.status == 'PENDING' %}text-amber-300{% elif profile.status == 'REJECTED' %}text-rose-300{% else %}text-emerald-300{% endif %}">{{ profile.get_status_display }}</p>
+              <p class="mt-1 text-slate-400">Login access: <span class="font-semibold {% if profile.user.is_active %}text-emerald-300{% else %}text-rose-300{% endif %}">{% if profile.user.is_active %}Active{% else %}Inactive{% endif %}</span></p>
+              <p class="mt-1 text-slate-400">Email: {% if profile.email_verified %}verified{% elif email_verification_required %}not verified{% else %}verification not required{% endif %}</p>
+              <p class="mt-1 text-slate-400">Requested: {{ profile.get_requested_role_display|default:"—" }}</p>
+              {% if profile.requested_mine %}<p class="mt-1 text-slate-400">Mine request: {{ profile.requested_mine }}</p>{% endif %}
+            </td>
+            <td class="min-w-56 px-4 py-4">
+              <p class="text-slate-200">{{ profile.get_role_display|default:"No role assigned" }}</p>
+              <p class="mt-1 text-slate-400">{{ profile.assigned_mine.name|default:"No mine assigned" }}</p>
+              <p class="mt-1 text-slate-400">Organization: {{ profile.organization|default:"Not assigned" }}</p>
+            </td>
+            <td class="min-w-72 px-4 py-4">
+              {% if profile.user.is_superuser %}
+                <p class="text-xs text-slate-500">Django superuser account. Manage only in Django administration.</p>
+              {% else %}
+              <form method="post" class="space-y-2">
+                {% csrf_token %}
+                <input type="hidden" name="profile_id" value="{{ profile.pk }}">
+                <label class="sr-only" for="role-{{ profile.pk }}">Assigned role</label>
+                <select id="role-{{ profile.pk }}" name="role" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-slate-200">
+                  {% for value,label in role_choices %}
+                  <option value="{{ value }}" {% if profile.role == value or not profile.role and profile.requested_role == value %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+                <label class="sr-only" for="organization-{{ profile.pk }}">Assigned organization or subsidiary</label>
+                <input id="organization-{{ profile.pk }}" name="organization" list="mine-operators" value="{{ profile.organization }}" maxlength="180" placeholder="Assigned organization or subsidiary" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-slate-200">
+                <label class="sr-only" for="mine-{{ profile.pk }}">Assigned mine</label>
+                <select id="mine-{{ profile.pk }}" name="mine_id" class="w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-slate-200">
+                  <option value="">Select an assigned mine</option>
+                  {% for mine in mines %}<option value="{{ mine.pk }}" {% if profile.assigned_mine_id == mine.pk %}selected{% endif %}>{{ mine.name }}</option>{% endfor %}
+                </select>
+                <p class="text-[11px] text-slate-500">You can approve now and assign a mine later. Users without an assigned mine have no mine data access.</p>
+                <div class="flex flex-wrap gap-1.5">
+                  {% if profile.status == 'PENDING' or profile.status == 'REJECTED' %}
+                    <button name="action" value="approve" class="rounded-lg bg-emerald-500/20 px-2.5 py-1.5 font-semibold text-emerald-200">Approve</button>
+                    <button name="action" value="reject" class="rounded-lg bg-rose-500/15 px-2.5 py-1.5 font-semibold text-rose-200">Reject</button>
+                  {% elif profile.user.is_active %}
+                    <button name="action" value="assign" class="rounded-lg bg-sky-500/20 px-2.5 py-1.5 font-semibold text-sky-200">Save assignment</button>
+                    <button name="action" value="deactivate" class="rounded-lg border border-rose-500/30 px-2.5 py-1.5 text-rose-200">Deactivate</button>
+                    <button name="action" value="reset_password" class="rounded-lg border border-slate-600 px-2.5 py-1.5 text-slate-200">Send reset link</button>
+                  {% else %}
+                    <button name="action" value="activate" class="rounded-lg bg-emerald-500/20 px-2.5 py-1.5 font-semibold text-emerald-200">Activate</button>
+                    <button name="action" value="assign" class="rounded-lg border border-slate-600 px-2.5 py-1.5 text-slate-200">Save assignment</button>
+                    <button name="action" value="reset_password" class="rounded-lg border border-slate-600 px-2.5 py-1.5 text-slate-200">Send reset link</button>
+                  {% endif %}
+                </div>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4" class="px-5 py-8 text-center text-slate-400">No user accounts have been registered.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="glass-card overflow-hidden rounded-2xl">
+    <div class="border-b border-slate-800 px-5 py-4"><h2 class="font-bold text-white">Recent authentication activity</h2></div>
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-left text-xs">
+        <thead class="bg-slate-900/70 text-[11px] uppercase tracking-wider text-slate-400"><tr><th class="px-4 py-3">Event</th><th class="px-4 py-3">Account</th><th class="px-4 py-3">IP address</th><th class="px-4 py-3">Time</th></tr></thead>
+        <tbody class="divide-y divide-slate-800/70">
+        {% for item in audit_logs %}
+          <tr><td class="px-4 py-3 text-sky-200">{{ item.event }}</td><td class="px-4 py-3 text-slate-300">{{ item.subject.email|default:"Unmatched login" }}</td><td class="px-4 py-3 font-mono text-slate-400">{{ item.ip_address|default:"—" }}</td><td class="px-4 py-3 text-slate-400">{{ item.created_at|date:"d M Y H:i:s" }}</td></tr>
+        {% empty %}<tr><td colspan="4" class="px-4 py-6 text-slate-400">No sign-in activity recorded yet.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

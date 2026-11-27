@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}MineCopilot AI | MineGuard AI{% endblock %}
+{% block content %}
+<div x-data="copilotState({{ history_json|escape }})" x-init="init()" class="mx-auto max-w-5xl">
+  <div class="gsap-stagger glass-card flex h-[calc(100vh-11.5rem)] min-h-[540px] flex-col overflow-hidden rounded-2xl border border-slate-700/70">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/90 bg-slate-900/60 px-6 py-4">
+      <div class="flex items-center gap-3.5">
+        <div class="relative flex h-11 w-11 items-center justify-center rounded-xl ai-orb-btn">
+          <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" /></svg>
+        </div>
+        <div><h1 class="text-lg font-bold text-white">MineCopilot Statutory &amp; Safety AI</h1><p class="text-xs text-slate-400">Live SQLite Telemetry Context Injection · CMR 2017 &amp; DGMS Norms</p></div>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <span class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">Compliance Index: <span class="font-mono font-bold tabular-nums">{{ kpis.overall_compliance }}%</span></span>
+        <button type="button" @click="clearHistory()" class="rounded-lg border border-slate-700 bg-slate-800/70 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-rose-500/40 hover:text-rose-300">Clear Chat</button>
+      </div>
+    </div>
+    <div data-copilot-scroll class="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+      <template x-for="msg in messages" :key="msg.id">
+        <div :class="msg.role === 'user' ? 'flex justify-end' : 'flex justify-start'">
+          <div :class="msg.role === 'user' ? 'max-w-[78%] rounded-2xl rounded-br-sm border border-sky-400/35 bg-sky-500/20 px-4 py-3 text-sm text-sky-50 shadow-lg' : 'max-w-[85%] rounded-2xl rounded-bl-sm border border-slate-700/80 bg-slate-900/85 px-5 py-4 text-sm text-slate-200 shadow-lg'">
+            <div x-show="msg.role === 'user'" x-text="msg.content"></div>
+            <div x-show="msg.role !== 'user'" class="copilot-prose text-sm leading-relaxed" x-html="renderContent(msg.content)"></div>
+            <div class="mt-2 flex items-center justify-between gap-4 text-[11px] text-slate-500">
+              <span x-text="msg.created_at_formatted || ''"></span>
+              <span x-show="msg.role !== 'user' && msg.provider_used" class="rounded bg-slate-800/90 px-2 py-0.5 font-mono text-[10px] text-sky-400" x-text="'engine: ' + msg.provider_used"></span>
+            </div>
+          </div>
+        </div>
+      </template>
+      <div x-show="loading" class="flex justify-start">
+        <div class="flex items-center gap-3 rounded-2xl rounded-bl-sm border border-slate-700/80 bg-slate-900/85 px-5 py-3.5">
+          <span class="text-xs font-medium text-slate-300">Querying live coal mine telemetry &amp; DGMS rules</span>
+          <div class="typing-wave flex items-center gap-1.5"><span></span><span></span><span></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="border-t border-slate-800/90 bg-slate-950/75 px-6 py-4">
+      <div class="mb-3 flex flex-wrap gap-2">
+        <template x-for="chip in quickPrompts" :key="chip">
+          <button type="button" @click="sendPrompt(chip)" class="rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-sky-300 transition hover:border-sky-400/60 hover:bg-sky-500/20" x-text="chip"></button>
+        </template>
+      </div>
+      <form @submit.prevent="sendPrompt()" class="flex items-center gap-3">
+        <input type="text" x-model="input" placeholder="Ask e.g. 'Which mine sector has the highest methane risk right now?'" class="flex-1 rounded-xl border border-slate-700 bg-slate-900/90 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none" />
+        <button type="submit" :disabled="loading || !input.trim()" class="rounded-xl bg-gradient-to-r from-sky-500 to-emerald-500 px-6 py-3 text-sm font-semibold text-slate-950 shadow-lg transition hover:brightness-110 disabled:opacity-40">Transmit</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

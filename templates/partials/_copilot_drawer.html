@@ -1,0 +1,59 @@
+<div x-data="copilotState()" x-init="init()" class="relative z-50">
+  <button type="button" @click="drawerOpen = true; $nextTick(() => scrollToBottom())" aria-label="Open MineCopilot AI Assistant" class="fixed bottom-6 right-6 z-40 group flex items-center gap-3 focus:outline-none">
+    <span class="hidden rounded-full border border-sky-400/30 bg-slate-950/90 px-3 py-1.5 text-xs font-semibold text-sky-200 shadow-lg backdrop-blur-md transition-all group-hover:border-sky-400/60 sm:inline-flex">MineCopilot AI</span>
+    <span class="relative flex h-14 w-14 items-center justify-center rounded-full ai-orb-btn">
+      <span class="pointer-events-none absolute -inset-1.5 rounded-full border border-dashed border-sky-300/60 ai-orb-ring"></span>
+      <svg class="h-6 w-6 text-white drop-shadow" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+      </svg>
+    </span>
+  </button>
+  <div x-show="drawerOpen" x-transition.opacity @click="drawerOpen = false" style="display: none;" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"></div>
+  <aside x-show="drawerOpen" x-transition:enter="transition transform ease-out duration-300" x-transition:enter-start="translate-x-full" x-transition:enter-end="translate-x-0" x-transition:leave="transition transform ease-in duration-200" x-transition:leave-start="translate-x-0" x-transition:leave-end="translate-x-full" style="display: none;" class="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-slate-700/70 bg-[#091020]/95 shadow-2xl backdrop-blur-2xl">
+    <div class="flex items-center justify-between border-b border-slate-800 px-5 py-4">
+      <div class="flex items-center gap-3">
+        <div class="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-400/40 bg-sky-500/15 text-sky-300">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" /></svg>
+        </div>
+        <div><h2 class="text-sm font-bold text-white">MineCopilot AI</h2><p class="text-[11px] text-emerald-400">Grounded in Live SQLite Telemetry</p></div>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="{% url 'copilot' %}" class="rounded-lg border border-slate-700 px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:border-sky-400/50 hover:text-sky-300">Full Screen</a>
+        <button type="button" @click="drawerOpen = false" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white" aria-label="Close drawer">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+    </div>
+    <div data-copilot-scroll class="flex-1 space-y-3 overflow-y-auto px-4 py-4">
+      <template x-for="msg in messages" :key="msg.id">
+        <div :class="msg.role === 'user' ? 'flex justify-end' : 'flex justify-start'">
+          <div :class="msg.role === 'user' ? 'max-w-[85%] rounded-2xl rounded-br-sm border border-sky-400/30 bg-sky-500/20 px-4 py-2.5 text-sm text-sky-50' : 'max-w-[92%] rounded-2xl rounded-bl-sm border border-slate-700/80 bg-slate-900/90 px-4 py-3 text-sm text-slate-200'">
+            <div x-show="msg.role === 'user'" x-text="msg.content"></div>
+            <div x-show="msg.role !== 'user'" class="copilot-prose text-xs leading-relaxed sm:text-[13px]" x-html="renderContent(msg.content)"></div>
+            <div class="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-slate-500">
+              <span x-text="msg.created_at_formatted || ''"></span>
+              <span x-show="msg.role !== 'user' && msg.provider_used" class="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[9px] text-sky-400" x-text="msg.provider_used"></span>
+            </div>
+          </div>
+        </div>
+      </template>
+      <div x-show="loading" class="flex justify-start">
+        <div class="flex items-center gap-2 rounded-2xl rounded-bl-sm border border-slate-700/80 bg-slate-900/90 px-4 py-3">
+          <span class="text-xs text-slate-400">Analyzing telemetry</span>
+          <div class="typing-wave flex items-center gap-1"><span></span><span></span><span></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="border-t border-slate-800 bg-slate-950/70 p-4">
+      <div class="mb-3 flex flex-wrap gap-1.5">
+        <template x-for="chip in quickPrompts" :key="chip">
+          <button type="button" @click="sendPrompt(chip)" class="rounded-full border border-sky-500/25 bg-sky-500/10 px-2.5 py-1 text-[11px] font-medium text-sky-300 transition hover:border-sky-400/60 hover:bg-sky-500/20" x-text="chip"></button>
+        </template>
+      </div>
+      <form @submit.prevent="sendPrompt()" class="flex items-center gap-2">
+        <input type="text" x-model="input" placeholder="Ask about methane risk, DGMS rules..." class="flex-1 rounded-xl border border-slate-700 bg-slate-900/90 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-sky-400 focus:outline-none" />
+        <button type="submit" :disabled="loading || !input.trim()" class="rounded-xl bg-gradient-to-r from-sky-500 to-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:brightness-110 disabled:opacity-40">Send</button>
+      </form>
+    </div>
+  </aside>
+</div>

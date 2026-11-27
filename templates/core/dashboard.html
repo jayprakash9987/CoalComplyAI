@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Command Center | MineGuard AI{% endblock %}
+{% block page_scripts %}
+<script defer src="{% static 'js/dashboard.js' %}"></script>
+{% endblock %}
+{% block content %}
+<div x-data="dashboardApp({ kpis: {{ kpis_json|escape }}, mines: {{ mines_json|escape }}, sectors: {{ sectors_json|escape }}, alerts: {{ alerts_json|escape }} })" x-init="init()" class="space-y-6">
+  <div x-show="toastMessage" x-transition style="display: none;" class="fixed top-20 right-6 z-50 rounded-xl border border-sky-400/40 bg-slate-900/95 px-4 py-3 text-xs font-medium text-sky-200 shadow-2xl backdrop-blur-xl"><span x-text="toastMessage"></span></div>
+  <div class="gsap-stagger flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">Executive Spatial Command Center</h1>
+      <p class="mt-1 text-sm text-slate-400">Real-time DGMS compliance telemetry, 3D mine digital twin &amp; autonomous hazard response across Indian coal blocks.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2.5">
+      {% if can_simulate %}<button type="button" @click="simulateSpikeFromDashboard()" class="inline-flex items-center gap-2 rounded-xl border border-rose-500/50 bg-rose-500/15 px-4 py-2 text-xs font-semibold text-rose-200 shadow-lg transition hover:bg-rose-500/25">
+        <span class="sonar-dot h-2 w-2 rounded-full bg-rose-400"></span>Simulate Live Sensor Spike
+      </button>{% endif %}
+      <a href="{% url 'governance' %}" class="rounded-xl border border-slate-700 bg-slate-900/80 px-4 py-2 text-xs font-semibold text-slate-200 transition hover:border-emerald-400/50 hover:text-emerald-300">Open DGMS Tracker</a>
+    </div>
+  </div>
+  <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="gsap-stagger glass-card tilt-card glow-emerald rounded-2xl p-5">
+      <div class="flex items-start justify-between">
+        <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Overall Compliance Score</p><p id="kpi-compliance" data-count-up="{{ kpis.overall_compliance }}" data-decimals="1" data-suffix="%" class="mt-2 font-mono text-3xl font-bold text-emerald-400 tabular-nums">{{ kpis.overall_compliance }}%</p></div>
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/15 text-emerald-300"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></div>
+      </div>
+      <p class="mt-3 text-xs text-slate-400">Weighted CMR 2017 &amp; live alert index</p>
+    </div>
+    <div class="gsap-stagger glass-card tilt-card rounded-2xl border-sky-500/30 p-5">
+      <div class="flex items-start justify-between">
+        <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Active Mines Monitored</p><p id="kpi-active-mines" data-count-up="{{ kpis.active_mines }}" data-decimals="0" class="mt-2 font-mono text-3xl font-bold text-sky-400 tabular-nums">{{ kpis.active_mines }}</p></div>
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-500/30 bg-sky-500/15 text-sky-300"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064" /></svg></div>
+      </div>
+      <p class="mt-3 text-xs text-slate-400">Jharia · Korba · Singrauli (<span class="font-mono text-slate-300 tabular-nums" x-text="kpis.active_workers">{{ kpis.active_workers }}</span> personnel)</p>
+    </div>
+    <div class="gsap-stagger glass-card tilt-card glow-crimson rounded-2xl p-5">
+      <div class="flex items-start justify-between">
+        <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Critical Safety Alerts</p><p id="kpi-critical-alerts" data-count-up="{{ kpis.critical_alerts }}" data-decimals="0" class="mt-2 font-mono text-3xl font-bold text-rose-400 tabular-nums">{{ kpis.critical_alerts }}</p></div>
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl border border-rose-500/30 bg-rose-500/15 text-rose-300"><span class="sonar-dot h-3 w-3 rounded-full bg-rose-500"></span></div>
+      </div>
+      <p class="mt-3 text-xs text-slate-400">Active breaches requiring immediate dispatch</p>
+    </div>
+    <div class="gsap-stagger glass-card tilt-card glow-amber rounded-2xl p-5">
+      <div class="flex items-start justify-between">
+        <div><p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Pending DGMS Audit Reports</p><p id="kpi-pending-audits" data-count-up="{{ kpis.pending_audits }}" data-decimals="0" class="mt-2 font-mono text-3xl font-bold text-amber-400 tabular-nums">{{ kpis.pending_audits }}</p></div>
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/15 text-amber-300"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg></div>
+      </div>
+      <p class="mt-3 text-xs text-slate-400">Statutory Form-I &amp; MoEFCC filings due</p>
+    </div>
+  </section>
+  <section class="gsap-stagger glass-card overflow-hidden rounded-2xl border border-slate-700/70">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 bg-slate-900/50 px-5 py-3.5">
+      <div class="flex items-center gap-3">
+        <span class="flex h-2.5 w-2.5 rounded-full bg-sky-400 shadow-[0_0_12px_#38bdf8]"></span>
+        <div><h2 class="text-sm font-bold text-white sm:text-base">3D Mine Digital Twin — Spatial Telemetry Mesh</h2><p class="text-[11px] text-slate-400">Drag to orbit · Scroll to zoom · Click any glowing 3D beacon to inspect live gas &amp; airflow telemetry</p></div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-xl border border-slate-700/80 bg-slate-950/80 p-1">
+          <template x-for="mode in ['Tactical', 'Wireframe', 'Thermal']" :key="mode">
+            <button type="button" @click="setViewMode(mode)" :class="viewMode === mode ? 'bg-sky-500/25 text-sky-300 border-sky-400/40' : 'text-slate-400 border-transparent hover:text-slate-200'" class="rounded-lg border px-2.5 py-1 text-xs font-medium transition" x-text="mode"></button>
+          </template>
+        </div>
+        <button type="button" @click="toggleAutoRotate()" :class="autoRotate ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300' : 'border-slate-700 bg-slate-900 text-slate-400'" class="rounded-xl border px-3 py-1.5 text-xs font-medium transition"><span x-text="autoRotate ? 'Auto-Rotate: ON' : 'Auto-Rotate: OFF'"></span></button>
+        <button type="button" @click="resetCamera()" class="rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-sky-400/50 hover:text-sky-300">Reset View</button>
+      </div>
+    </div>
+    <div class="relative grid grid-cols-1 lg:grid-cols-12">
+      <div class="relative h-[380px] sm:h-[440px] lg:col-span-8">
+        <div id="mine-3d-viewport" class="h-full w-full"></div>
+        <div class="pointer-events-none absolute bottom-3 left-3 flex flex-wrap items-center gap-3 rounded-xl border border-slate-700/70 bg-slate-950/80 px-3 py-1.5 text-[11px] backdrop-blur-md">
+          <span class="inline-flex items-center gap-1.5 text-emerald-300"><span class="h-2 w-2 rounded-full bg-emerald-400"></span> Compliant</span>
+          <span class="inline-flex items-center gap-1.5 text-amber-300"><span class="h-2 w-2 rounded-full bg-amber-400"></span> Warning</span>
+          <span class="inline-flex items-center gap-1.5 text-rose-300"><span class="h-2 w-2 rounded-full bg-rose-500"></span> Critical Breach</span>
+        </div>
+        <template x-if="selectedSector">
+          <div class="absolute top-3 left-3 max-w-xs rounded-2xl border border-sky-400/35 bg-slate-950/85 p-3.5 shadow-2xl backdrop-blur-xl">
+            <div class="flex items-center justify-between gap-3">
+              <span class="font-mono text-xs font-bold text-sky-300" x-text="selectedSector.sector_code"></span>
+              <span :class="badgeClasses(selectedSector.risk_level)" class="rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase" x-text="selectedSector.risk_level"></span>
+            </div>
+            <p class="mt-1 text-xs font-semibold text-white" x-text="selectedSector.name"></p>
+            <p class="text-[11px] text-slate-400" x-text="selectedSector.mine_name"></p>
+            <div class="mt-2.5 grid grid-cols-3 gap-2 border-t border-slate-800 pt-2 font-mono text-xs tabular-nums">
+              <div><span class="block text-[10px] text-slate-500">CH₄</span><span :class="selectedSector.methane_ch4 >= 1.25 ? 'text-rose-400 font-bold' : 'text-emerald-300'" x-text="selectedSector.methane_ch4.toFixed(2) + '%'"></span></div>
+              <div><span class="block text-[10px] text-slate-500">CO</span><span :class="selectedSector.carbon_monoxide_co >= 50 ? 'text-rose-400 font-bold' : 'text-sky-300'" x-text="selectedSector.carbon_monoxide_co.toFixed(1) + ' ppm'"></span></div>
+              <div><span class="block text-[10px] text-slate-500">Airflow</span><span :class="selectedSector.airflow_ms < 1.5 ? 'text-amber-300 font-bold' : 'text-slate-200'" x-text="selectedSector.airflow_ms.toFixed(2) + ' m/s'"></span></div>
+            </div>
+          </div>
+        </template>
+      </div>
+      <div class="flex flex-col border-t border-slate-800/80 bg-slate-950/45 p-4 lg:col-span-4 lg:border-t-0 lg:border-l">
+        <div class="mb-3 flex items-center justify-between"><h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Active 3D Sensor Beacons</h3><span class="font-mono text-[11px] text-sky-400 tabular-nums" x-text="sectors.length + ' Nodes'"></span></div>
+        <div class="flex-1 space-y-2 overflow-y-auto pr-1 max-h-[360px]">
+          <template x-for="sec in sectors" :key="sec.id">
+            <button type="button" @click="focusSector(sec)" :class="selectedSector && selectedSector.id === sec.id ? 'border-sky-400/60 bg-sky-500/15' : 'border-slate-800/90 bg-slate-900/60 hover:border-slate-700'" class="flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left transition">
+              <div class="min-w-0 pr-2">
+                <div class="flex items-center gap-2"><span :class="sec.risk_level === 'CRITICAL' ? 'bg-rose-500 sonar-dot' : sec.risk_level === 'WARNING' ? 'bg-amber-400' : 'bg-emerald-400'" class="h-2 w-2 shrink-0 rounded-full"></span><span class="font-mono text-xs font-bold text-white" x-text="sec.sector_code"></span><span class="truncate text-[11px] text-slate-400" x-text="sec.mine_code"></span></div>
+                <p class="mt-0.5 truncate text-xs text-slate-300" x-text="sec.name"></p>
+              </div>
+              <div class="shrink-0 text-right font-mono text-[11px] tabular-nums"><div :class="sec.methane_ch4 >= 1.25 ? 'text-rose-400 font-bold' : 'text-slate-200'" x-text="sec.methane_ch4.toFixed(2) + '% CH₄'"></div><div class="text-slate-400" x-text="sec.carbon_monoxide_co.toFixed(0) + ' ppm CO'"></div></div>
+            </button>
+          </template>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="grid grid-cols-1 gap-5 lg:grid-cols-3">
+    <div class="gsap-stagger glass-card rounded-2xl p-5">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div><h3 class="text-sm font-bold text-white">Methane (CH₄) &amp; CO Telemetry</h3><p class="text-[11px] text-slate-400">Live gas concentration vs CMR 2017 threshold</p></div>
+        <select @change="filterTelemetryBySector($event.target.value)" class="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-200 focus:border-sky-400 focus:outline-none">
+          <option value="all">All Sectors (Peak/Avg)</option>
+          <template x-for="sec in sectors" :key="sec.id"><option :value="sec.id" x-text="sec.sector_code"></option></template>
+        </select>
+      </div>
+      <div class="h-56"><canvas id="chart-gas-telemetry"></canvas></div>
+    </div>
+    <div class="gsap-stagger glass-card rounded-2xl p-5">
+      <div class="mb-3"><h3 class="text-sm font-bold text-white">Particulate Dust (PM2.5 / PM10)</h3><p class="text-[11px] text-slate-400">Haulage &amp; blast bench CAAQMS dust load</p></div>
+      <div class="h-56"><canvas id="chart-pm-telemetry"></canvas></div>
+    </div>
+    <div class="gsap-stagger glass-card rounded-2xl p-5">
+      <div class="mb-3"><h3 class="text-sm font-bold text-white">6-Month DGMS Compliance Trend</h3><p class="text-[11px] text-slate-400">Jharia, Korba &amp; Singrauli vs National Benchmark</p></div>
+      <div class="h-56"><canvas id="chart-compliance-trend"></canvas></div>
+    </div>
+  </section>
+  <section class="gsap-stagger glass-card overflow-hidden rounded-2xl">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/90 px-5 py-4">
+      <div><h2 class="text-base font-bold text-white">Live Incident &amp; Violation Feed</h2><p class="text-xs text-slate-400">{% if can_manage_alerts %}Acknowledge or resolve active safety breaches to recalculate mine scores and update 3D beacons in real time.{% else %}View active safety breaches for your assigned mine.{% endif %}</p></div>
+      <span class="rounded-full border border-slate-700 bg-slate-900 px-3 py-1 font-mono text-xs text-slate-300 tabular-nums" x-text="alerts.filter(a => a.status !== 'RESOLVED').length + ' Active Incidents'"></span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-800/80 text-left text-xs sm:text-sm">
+        <thead class="bg-slate-900/60 text-[11px] uppercase tracking-wider text-slate-400">
+          <tr><th class="px-5 py-3">Severity</th><th class="px-5 py-3">Incident &amp; DGMS Reference</th><th class="px-5 py-3">Mine / Sector</th><th class="px-5 py-3">Timestamp</th><th class="px-5 py-3">Status</th><th class="px-5 py-3 text-right">Action</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-800/60">
+          <template x-for="alert in alerts" :key="alert.id">
+            <tr class="transition hover:bg-slate-900/45">
+              <td class="whitespace-nowrap px-5 py-3.5"><span :class="badgeClasses(alert.severity)" class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold"><span x-show="alert.severity === 'CRITICAL' && alert.status !== 'RESOLVED'" class="sonar-dot h-1.5 w-1.5 rounded-full bg-rose-400"></span><span x-text="alert.severity"></span></span></td>
+              <td class="px-5 py-3.5"><div class="font-semibold text-white" x-text="alert.title"></div><div class="mt-0.5 text-xs text-slate-400" x-text="alert.alert_code + ' · ' + alert.dgms_reference"></div></td>
+              <td class="whitespace-nowrap px-5 py-3.5"><div class="font-medium text-slate-200" x-text="alert.mine_name"></div><div class="font-mono text-xs text-sky-400" x-text="alert.sector_code"></div></td>
+              <td class="whitespace-nowrap px-5 py-3.5 font-mono text-xs text-slate-400 tabular-nums" x-text="alert.created_at_formatted"></td>
+              <td class="whitespace-nowrap px-5 py-3.5"><span :class="statusClasses(alert.status)" class="rounded-full border px-2.5 py-0.5 text-[11px] font-semibold" x-text="alert.status"></span></td>
+              <td class="whitespace-nowrap px-5 py-3.5 text-right">
+                <div class="inline-flex items-center gap-2">
+                  {% if can_manage_alerts %}<button type="button" x-show="alert.status === 'OPEN'" @click="openAlertModal(alert, 'ACKNOWLEDGE')" class="rounded-lg border border-sky-500/40 bg-sky-500/15 px-2.5 py-1 text-xs font-semibold text-sky-300 transition hover:bg-sky-500/25">Acknowledge</button>
+                  <button type="button" x-show="alert.status !== 'RESOLVED'" @click="openAlertModal(alert, 'RESOLVE')" class="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/25">Resolve</button>{% endif %}
+                  <span x-show="alert.status === 'RESOLVED'" class="text-xs text-slate-500">Closed</span>
+                </div>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <div x-show="modalOpen" x-transition.opacity style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div @click.away="modalOpen = false" x-show="modalOpen" class="glass-card w-full max-w-lg rounded-2xl border border-slate-700 bg-[#0b1222] p-6 shadow-2xl">
+      <div class="flex items-start justify-between gap-4">
+        <div><span class="font-mono text-xs font-semibold text-sky-400" x-text="modalAlert ? modalAlert.alert_code : ''"></span><h3 class="mt-1 text-lg font-bold text-white" x-text="modalAction === 'RESOLVE' ? 'Resolve Safety Breach' : 'Acknowledge Active Incident'"></h3></div>
+        <button type="button" @click="modalOpen = false" class="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>
+      </div>
+      <p class="mt-2 text-xs text-slate-400" x-text="modalAlert ? modalAlert.description : ''"></p>
+      <div class="mt-4 space-y-3">
+        <div><label class="block text-xs font-medium text-slate-300">Safety Officer / Overman Name</label><input type="text" x-model="modalOperator" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white focus:border-sky-400 focus:outline-none" /></div>
+        <div><label class="block text-xs font-medium text-slate-300">DGMS Mitigation &amp; Action Notes</label><textarea rows="3" x-model="modalNotes" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white focus:border-sky-400 focus:outline-none"></textarea></div>
+      </div>
+      <div class="mt-5 flex justify-end gap-2.5">
+        <button type="button" @click="modalOpen = false" class="rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800">Cancel</button>
+        <button type="button" @click="submitAlertAction()" :disabled="submittingAction" :class="modalAction === 'RESOLVE' ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400' : 'bg-sky-500 text-slate-950 hover:bg-sky-400'" class="rounded-xl px-4 py-2 text-xs font-bold transition disabled:opacity-50"><span x-text="submittingAction ? 'Updating...' : (modalAction === 'RESOLVE' ? 'Confirm Resolution' : 'Confirm Acknowledgment')"></span></button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

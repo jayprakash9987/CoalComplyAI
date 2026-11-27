@@ -1,0 +1,71 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in | MineGuard AI</title>
+  <link rel="stylesheet" href="{% static 'css/mineguard.css' %}">
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}
+    main{position:relative;width:min(100%,460px);padding:clamp(24px,5vw,42px);border-radius:20px}
+    a{color:#72d3fc;text-decoration:none;font-weight:650}h1{margin:28px 0 8px;font-size:2rem}
+    label{display:block;margin:18px 0 8px;font-size:.9rem}input[type=email],input[type=password],input[type=text]
+    {width:100%;padding:13px;border-radius:9px;background:#0b1322;color:#edf5ff;border:1px solid #475569}
+    button[type=submit]{width:100%;margin-top:24px;padding:13px;border-radius:9px;background:#73d3f9;border:0;
+    color:#071723;font:inherit;font-weight:700;cursor:pointer}
+    :focus-visible{outline:3px solid #38bdf8;outline-offset:3px}[role=alert],.error{color:#fda4af}
+    .password-wrap{position:relative}.password-wrap input{padding-right:76px}
+    .show-password{position:absolute;right:10px;top:50%;transform:translateY(-50%);border:0;background:transparent;
+    color:#7dd3fc;cursor:pointer}.muted{color:#94a3b8}.form-error{color:#fda4af;font-size:.82rem;margin-top:5px}
+  </style>
+</head>
+<body>
+  <div class="cyber-grid-bg" aria-hidden="true"></div>
+  <main class="glass-card">
+    <a href="{% url 'login' %}" aria-label="MineGuard AI sign in">◆ MineGuard <span style="color:#38bdf8">AI</span></a>
+    <h1>Welcome back</h1>
+    <p class="muted">Sign in to your mine governance workspace.</p>
+    <form method="post" id="login-form">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="form-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      {% if form.email.errors %}<div class="form-error" role="alert">{{ form.email.errors }}</div>{% endif %}
+      <label for="{{ form.email.id_for_label }}">Official email address</label>
+      {{ form.email }}
+      <label for="{{ form.password.id_for_label }}">Password</label>
+      <div class="password-wrap">
+        {{ form.password }}
+        <button class="show-password" type="button" aria-label="Show password" aria-pressed="false">Show</button>
+      </div>
+      {% if form.password.errors %}<div class="form-error">{{ form.password.errors }}</div>{% endif %}
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px">
+        <label style="display:flex;align-items:center;gap:8px;margin:0;color:#cbd5e1">
+          {{ form.remember_me }} Remember me
+        </label>
+        <a href="{% url 'password_reset' %}">Forgot password?</a>
+      </div>
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit" id="login-submit">Sign in</button>
+    </form>
+    <p class="muted" style="margin-top:22px;text-align:center">New to MineGuard AI?
+      <a href="{% url 'signup' %}">Create an account</a>
+    </p>
+  </main>
+  <script>
+    const password = document.getElementById("id_password");
+    const toggle = document.querySelector(".show-password");
+    toggle.addEventListener("click", () => {
+      const visible = password.type === "password";
+      password.type = visible ? "text" : "password";
+      toggle.textContent = visible ? "Hide" : "Show";
+      toggle.setAttribute("aria-pressed", String(visible));
+      toggle.setAttribute("aria-label", visible ? "Hide password" : "Show password");
+    });
+    document.getElementById("login-form").addEventListener("submit", () => {
+      const button = document.getElementById("login-submit");
+      button.disabled = true;
+      button.textContent = "Signing in…";
+    });
+  </script>
+</body>
+</html>

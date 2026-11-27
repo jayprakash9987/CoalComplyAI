@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Registration submitted | MineGuard AI{% endblock %}
+{% block content %}
+<section class="glass-card mx-auto max-w-2xl rounded-2xl p-8">
+  <p class="text-xs font-semibold uppercase tracking-widest text-sky-300">Registration submitted</p>
+  {% if email_verification_required %}
+  <h1 class="mt-3 text-2xl font-bold text-white">Check your official email</h1>
+  <p class="mt-3 text-sm leading-6 text-slate-300">We sent a time-limited verification link. Verify your email, then an administrator must review and approve your account before you can sign in. The role and mine selected during registration are requests only.</p>
+  <a class="mt-6 inline-flex rounded-xl border border-sky-400/40 bg-sky-500/15 px-4 py-2 text-sm font-semibold text-sky-200" href="{% url 'resend_verification' %}">Resend verification email</a>
+  {% else %}
+  <h1 class="mt-3 text-2xl font-bold text-white">Your request is awaiting approval</h1>
+  <p class="mt-3 text-sm leading-6 text-slate-300">Your account is pending administrator review. You can sign in after an administrator approves your account and assigns your role and mine. Registration choices are requests only.</p>
+  {% endif %}
+</section>
+{% endblock %}
